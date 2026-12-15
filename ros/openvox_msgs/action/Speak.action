@@ -1,0 +1,11 @@
+string text
+string voice
+float32 speed
+---
+bool completed
+bool cancelled
+string spoken_text
+string error
+---
+string state
+string spoken_text

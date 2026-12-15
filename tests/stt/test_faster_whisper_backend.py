@@ -1,6 +1,9 @@
 import wave
 import numpy as np
 import pytest
+
+pytest.importorskip("faster_whisper")
+
 from openvox.stt.engine.faster_whisper_backend import FasterWhisperBackend
 
 pytestmark = pytest.mark.integration

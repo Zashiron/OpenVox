@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "openvox"
-version = "0.1.0"
+version = "2.1.0"
 description = "All-in-one, fully offline voice engine: streaming STT, TTS, voice cloning, enrollment, enhancement, and an LLM voice-agent loop."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { file = "LICENSE" }
+license = "LicenseRef-Zashiron-1.2"
+license-files = ["LICENSE"]
 authors = [
   { name = "Zashiron", email = "zashiron.inc@gmail.com" }
 ]
@@ -24,7 +25,6 @@ keywords = [
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
-  "License :: Other/Proprietary License",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
@@ -36,6 +36,8 @@ classifiers = [
 dependencies = ["numpy>=1.24", "platformdirs>=4.0"]
 
 [project.optional-dependencies]
+core     = ["numpy>=1.24", "platformdirs>=4.0"]
+audio    = ["sounddevice>=0.4.6", "scipy>=1.10", "av>=11"]
 stt      = ["faster-whisper>=1.0.0", "pysilero-vad>=2.0.0", "sounddevice>=0.4.6", "huggingface_hub>=0.23"]
 stt-demo = ["av>=11"]
 tts      = ["kokoro-onnx>=0.5.0", "sounddevice>=0.4.6"]
@@ -43,20 +45,36 @@ tts      = ["kokoro-onnx>=0.5.0", "sounddevice>=0.4.6"]
 # system CUDA install is required. Install EITHER tts (CPU) OR tts-gpu, not both
 # (onnxruntime and onnxruntime-gpu conflict). The engine auto-selects CUDA when
 # available and falls back to CPU otherwise.
-# onnxruntime-gpu is pinned to the CUDA-12 build line: 1.28+ switched to CUDA 13
-# and would mismatch these cu12 runtime wheels.
+# onnxruntime-gpu is pinned to the CUDA-12 build line: the PyPI wheels are CUDA 13
+# from 1.27 on (verified: 1.27.0 asks for cublas64_13.dll; 1.26.0 runs on cu12).
 tts-gpu  = ["kokoro-onnx>=0.5.0", "sounddevice>=0.4.6",
-            "onnxruntime-gpu>=1.22,<1.28",
+            "onnxruntime-gpu>=1.22,<1.27",
             "nvidia-cudnn-cu12>=9.0", "nvidia-cuda-runtime-cu12>=12.0",
             "nvidia-cublas-cu12>=12.0", "nvidia-cufft-cu12>=11.0"]
-clone    = ["chatterbox-tts>=0.1", "sounddevice>=0.4.6"]
+# Chatterbox's own metadata pins torch 2.6 / numpy<2 / transformers 5.2, which
+# would downgrade everything else; so the extra lists what it really needs
+# (verified together with torch 2.11 + NumPy 2) and chatterbox-tts plus
+# s3tokenizer are installed with --no-deps (see the README):
+#   pip install chatterbox-tts==0.1.7 "s3tokenizer>=0.3" --no-deps
+clone    = ["torch>=2.6", "torchaudio>=2.6", "librosa>=0.11", "transformers>=5.2",
+            "diffusers>=0.29", "resemble-perth>=1.0", "conformer>=0.3.2", "safetensors>=0.5",
+            "spacy-pkuseg", "pykakasi>=2.3", "pyloudnorm", "omegaconf", "einops", "onnx",
+            "sounddevice>=0.4.6", "huggingface_hub>=0.23"]
 enhance  = ["torch", "torchaudio", "matplotlib", "omegaconf", "pandas", "celluloid", "resampy", "soundfile", "rich", "tabulate"]
 enroll   = ["openvox[clone,enhance]"]
 agent    = ["openvox[stt,tts]"]
+# WebRTC AEC3 echo cancellation, noise suppression and AGC (local processing
+# only; the package's networking features are not used)
+aec      = ["livekit>=1.0"]
+security = ["cryptography>=41.0"]
+# DTLN-aec, an evaluation-only echo canceller (openvox duplex eval --backends dtln)
+aec-eval = ["ai-edge-litert>=1.0"]
+daemon   = ["openvox[stt,tts]"]
 dev      = ["pytest>=8.0"]
-all      = ["openvox[stt,stt-demo,tts]"]
+all      = ["openvox[stt,stt-demo,tts,clone,enhance,enroll,agent,aec,security,daemon]"]
 
 [project.scripts]
+openvox = "openvox.cli:main"
 openvox-stt-demo = "openvox.stt.demo:main"
 openvox-tts-demo = "openvox.tts.demo:main"
 openvox-clone-demo = "openvox.clone.demo:main"
@@ -68,6 +86,10 @@ openvox-agent-demo = "openvox.agent.demo:main"
 Homepage = "https://github.com/headlessripper/OpenVox"
 Repository = "https://github.com/headlessripper/OpenVox"
 Issues = "https://github.com/headlessripper/OpenVox/issues"
+
+[tool.setuptools.package-data]
+"openvox.stt" = ["assets/*.wav"]
+"openvox.eval" = ["quality_baseline.json"]
 
 [tool.setuptools.packages.find]
 include = ["openvox*"]

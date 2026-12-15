@@ -1,0 +1,26 @@
+{
+  "stt_model": "base",
+  "device": "cpu",
+  "compute_type": "int8",
+  "voices": [
+    "af_heart",
+    "am_michael",
+    "bf_emma"
+  ],
+  "sentences": 16,
+  "noise_snr_db": 10.0,
+  "wer": {
+    "clean": 0.0,
+    "noisy": 0.011
+  },
+  "wer_by_voice": {
+    "af_heart/clean": 0.0,
+    "af_heart/noisy": 0.0055,
+    "am_michael/clean": 0.0,
+    "am_michael/noisy": 0.0166,
+    "bf_emma/clean": 0.0,
+    "bf_emma/noisy": 0.011
+  },
+  "clipped_fraction": 0.0,
+  "peak": 0.9883
+}

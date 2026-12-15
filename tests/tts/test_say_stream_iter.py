@@ -24,7 +24,7 @@ def test_say_stream_accepts_chunk_iterator(monkeypatch):
     captured = {}
     class FakePlayer:
         def start(self): pass
-        def put(self, a, sr): pass
+        def put(self, a, sr, on_played=None): pass
         def finish(self): pass
         def abort(self): pass
         def wait_drain(self, timeout=None): pass
@@ -41,7 +41,7 @@ def test_say_stream_string_unchanged(monkeypatch):
     import openvox.tts.engine as em
     class FakePlayer:
         def start(self): pass
-        def put(self, a, sr): pass
+        def put(self, a, sr, on_played=None): pass
         def finish(self): pass
         def abort(self): pass
         def wait_drain(self, timeout=None): pass

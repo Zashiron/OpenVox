@@ -32,7 +32,7 @@ def test_say_stream_returns_handle_that_completes(monkeypatch):
     from openvox.tts.stream import SpeechHandle
     class FakePlayer:
         def start(self): pass
-        def put(self, a, sr): pass
+        def put(self, a, sr, on_played=None): pass
         def finish(self): pass
         def abort(self): pass
         def wait_drain(self, timeout=None): pass
