@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>openvox_ros</name>
+  <version>2.1.0</version>
+  <description>ROS 2 node for OpenVox: offline speech recognition and synthesis as topics, a Speak action and diagnostics. Publishes transcripts only; never maps speech to robot actions.</description>
+  <maintainer email="maintainers@openvox.invalid">OpenVox maintainers</maintainer>
+  <license>Zashiron-1.2</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>openvox_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>diagnostic_msgs</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <!-- the openvox Python package itself comes from pip (pip install openvox) -->
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,5 +1,4 @@
 import numpy as np
-from pysilero_vad import SileroVoiceActivityDetector
 
 _WINDOW = 512  # samples @ 16kHz required by silero
 
@@ -13,6 +12,7 @@ class SileroVAD:
         if sample_rate != 16000:
             raise ValueError("SileroVAD requires 16000 Hz audio.")
         self._threshold = threshold
+        from pysilero_vad import SileroVoiceActivityDetector  # optional [stt] dep
         self._detector = SileroVoiceActivityDetector()
         self._buf = np.zeros(0, dtype=np.float32)
 

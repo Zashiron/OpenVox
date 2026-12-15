@@ -59,7 +59,7 @@ def test_one_turn_updates_history_and_speaks():
     ag.run()
     assert ag._tts.said == ["reply to hello"]
     assert [t.text for t in ag._history] == ["hello", "reply to hello"]  # "bye" ends before append
-    assert seen["history_len"] == 1   # user turn present when llm called
+    assert seen["history_len"] == 0   # history = PRIOR turns; current text passed once
 
 def test_stop_phrase_ends_without_calling_llm_on_it():
     calls = []

@@ -1,0 +1,6 @@
+openvox:
+  ros__parameters:
+    config_file: ""              # an openvox.toml; empty = defaults + OPENVOX_* environment
+    listen: true                 # run speech recognition and publish transcripts
+    ros_audio: false             # true: microphone from /openvox/audio/in, speech to /openvox/audio/out
+    diagnostics_period_s: 1.0

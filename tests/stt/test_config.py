@@ -2,7 +2,7 @@ from openvox.stt.config import Config
 
 def test_defaults():
     c = Config()
-    assert c.device == "cuda"
+    assert c.device == "auto"
     assert c.model == "distil-large-v3"
     assert c.sample_rate == 16000
 

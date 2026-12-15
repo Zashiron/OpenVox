@@ -1,0 +1,11 @@
+std_msgs/Header header
+string utterance_id
+string text
+bool is_partial
+float64 start
+float64 end
+string language
+float32 avg_logprob
+float32 no_speech_prob
+WordTiming[] words
+string speaker

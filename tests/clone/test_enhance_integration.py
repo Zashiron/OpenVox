@@ -26,6 +26,7 @@ def test_enhance_false_uses_raw_reference(monkeypatch, tmp_path):
 def test_enhance_true_uses_cleaned_reference(monkeypatch, tmp_path):
     import openvox.clone.engine as eng
     monkeypatch.setattr(eng, "ChatterboxBackend", _RecordingBackend)
+    monkeypatch.setenv("OPENVOX_CACHE_DIR", str(tmp_path / "cache"))
 
     class _FakeEnhance:
         def __init__(self, *a, **k): pass

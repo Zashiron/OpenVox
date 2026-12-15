@@ -8,7 +8,9 @@ class FakePlayer:
     def __init__(self):
         self.puts, self.finished, self.aborted, self.drained = [], False, False, False
     def start(self): pass
-    def put(self, audio, sample_rate): self.puts.append((len(audio), sample_rate))
+    def put(self, audio, sample_rate, on_played=None):
+        self.puts.append((len(audio), sample_rate))
+        if on_played: on_played()
     def finish(self): self.finished = True
     def abort(self): self.aborted = True
     def wait_drain(self, timeout=None): self.drained = True
@@ -47,9 +49,11 @@ def test_stop_mid_stream_discards_inflight_and_returns_promptly():
     h.start(BlockingBackend(), "af_heart", 1.0, ["a", "b"])
     assert started.wait(5)
     h.stop()                       # returns promptly while 2nd segment is blocked
-    assert h.done is True and p.aborted is True
+    assert p.aborted is True
+    assert h.done is False         # the worker is still inside the backend call
     release.set()
     h.wait()
+    assert h.done is True          # done only once the worker really exited
     assert len(p.puts) == 1        # in-flight/next chunk never enqueued
 
 def test_producer_exception_surfaces_from_wait():

@@ -1,9 +1,45 @@
 import re
 from collections.abc import Iterable, Iterator
 
-_SENTENCE = re.compile(r'.+?(?:[.!?]+(?=\s|$)|$)', re.DOTALL)
 _CLAUSE = re.compile(r'.+?(?:[,;:](?=\s|$)|$)', re.DOTALL)
-_TERM = re.compile(r'[.!?](?=\s)')
+_TERM_END = re.compile(r'[.!?]+(?=\s|$)')   # complete text: end of string counts
+_TERM = re.compile(r'[.!?]+(?=\s)')         # streaming: need the following space
+_LAST_TOKEN = re.compile(r'(\S+)$')
+
+# A "." after these does not end a sentence ("Dr. Smith", "e.g. this").
+_ABBREVIATIONS = frozenset({
+    "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "mt", "vs", "e.g", "i.e",
+    "a.m", "p.m", "u.s", "u.k",
+    "lt", "col", "gen", "capt", "sgt", "rev", "fig", "approx", "dept", "est",
+    "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+})
+
+
+def _is_abbreviation_dot(text: str, dot: int) -> bool:
+    """True if the '.' at index ``dot`` closes an abbreviation or an initial."""
+    m = _LAST_TOKEN.search(text, 0, dot)
+    if not m:
+        return False
+    token = m.group(1).lstrip("\"'([{")
+    if token.lower() in _ABBREVIATIONS:
+        return True
+    return len(token) == 1 and token.isupper()      # an initial: "J. R. R. Tolkien"
+
+
+def _sentence_ends(text: str, pattern: re.Pattern):
+    for m in pattern.finditer(text):
+        if m.group() == "." and _is_abbreviation_dot(text, m.start()):
+            continue
+        yield m.end()
+
+
+def _sentences(text: str) -> list[str]:
+    out, start = [], 0
+    for end in _sentence_ends(text, _TERM_END):
+        out.append(text[start:end])
+        start = end
+    out.append(text[start:])
+    return out
 
 
 def _norm(s: str) -> str:
@@ -25,8 +61,8 @@ def _pack_words(text: str, max_chars: int) -> list[str]:
 
 def split_text(text: str, max_chars: int = 160) -> list[str]:
     segments: list[str] = []
-    for sent_match in _SENTENCE.finditer(text or ""):
-        sentence = _norm(sent_match.group())
+    for raw in _sentences(text or ""):
+        sentence = _norm(raw)
         if not sentence:
             continue
         if len(sentence) <= max_chars:
@@ -54,9 +90,8 @@ def iter_sentences(chunks: Iterable[str], max_chars: int = 160) -> Iterator[str]
     for chunk in chunks:
         buf += chunk
         while True:
-            m = _TERM.search(buf)
-            if m:
-                i = m.end()
+            i = next(_sentence_ends(buf, _TERM), None)
+            if i is not None:
                 sent = buf[:i].strip()
                 buf = buf[i:].lstrip()
                 if sent:

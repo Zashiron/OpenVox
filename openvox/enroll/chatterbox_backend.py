@@ -1,7 +1,5 @@
-import contextlib
-import io
 import logging
-import os
+import threading
 
 import numpy as np
 
@@ -13,30 +11,28 @@ VE_SR = 16000
 
 
 def _resolve_device(requested: str, cuda_available: bool) -> str:
-    return "cuda" if requested == "cuda" and cuda_available else "cpu"
+    return "cuda" if requested in ("cuda", "auto") and cuda_available else "cpu"
 
 
 class ChatterboxEnrollBackend(EnrollBackend):
     def __init__(self, device: str = "cuda") -> None:
         self._device = device
         self._model = None
+        self._lock = threading.RLock()
 
     def _ensure_loaded(self) -> None:
         if self._model is not None:
             return
-        os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS", "1")
-        import torch
-        from chatterbox.tts import ChatterboxTTS
-        dev = _resolve_device(self._device, torch.cuda.is_available())
-        if self._device == "cuda" and dev != "cuda":
-            log.info("CUDA not available to torch; loading Chatterbox on CPU (slow).")
-        with contextlib.redirect_stdout(io.StringIO()):
-            self._model = ChatterboxTTS.from_pretrained(dev)
+        # share the process-wide model (and its conditioning lock) with cloning
+        from openvox.clone.chatterbox_backend import load_shared_model
+        self._model, self._lock = load_shared_model(self._device)
 
     @property
     def cuda_available(self) -> bool:
+        if self._device != "cuda":
+            return False          # no torch import needed for an explicit CPU backend
         import torch
-        return self._device == "cuda" and torch.cuda.is_available()
+        return torch.cuda.is_available()
 
     @property
     def model_sr(self) -> int:
@@ -82,11 +78,19 @@ class ChatterboxEnrollBackend(EnrollBackend):
         self._ensure_loaded()
         import torch
         m = self._model
-        torch.manual_seed(int(seed))
-        m.conds = conditionals
         exaggeration = float(conditionals.t3.emotion_adv.reshape(-1)[0])
-        wav = m.generate(text, exaggeration=exaggeration)
-        return wav.squeeze(0).detach().cpu().numpy().astype(np.float32), int(m.sr)
+        devices = []
+        if str(getattr(m, "device", "cpu")).startswith("cuda") and torch.cuda.is_available():
+            devices = [torch.cuda.current_device()]
+        # Seed for a reproducible score, but inside fork_rng so the caller's
+        # global RNG state is restored afterwards; hold the model lock so no
+        # other request swaps model.conds mid-generation.
+        with self._lock, torch.random.fork_rng(devices=devices):
+            torch.manual_seed(int(seed))
+            m.conds = conditionals
+            wav = m.generate(text, exaggeration=exaggeration)
+            sr = int(m.sr)
+        return wav.squeeze(0).detach().cpu().numpy().astype(np.float32), sr
 
     def ve_embed(self, wav, sr):
         self._ensure_loaded()

@@ -16,7 +16,7 @@ def test_ollama_streams_content(monkeypatch):
         assert payload["model"] == "m" and payload["stream"] is True
         assert payload["messages"][-1] == {"role": "user", "content": "hi"}
         return _FakeResp(body)
-    monkeypatch.setattr("openvox.agent.llm.urllib.request.urlopen", fake_urlopen)
+    monkeypatch.setattr("openvox.agent.llm._open", fake_urlopen)
     respond = ollama(model="m")
     assert "".join(respond("hi", [Turn("user", "prev"), Turn("assistant", "yo")])) == "Hello!"
 
@@ -27,12 +27,12 @@ def test_openai_compatible_streams_sse(monkeypatch):
     def fake_urlopen(req, timeout=None):
         assert req.full_url.endswith("/chat/completions")
         return _FakeResp(sse.encode())
-    monkeypatch.setattr("openvox.agent.llm.urllib.request.urlopen", fake_urlopen)
+    monkeypatch.setattr("openvox.agent.llm._open", fake_urlopen)
     respond = openai_compatible(base_url="http://localhost:8080/v1")
     assert "".join(respond("hi", [])) == "Hi there"
 
 def test_unreachable_endpoint_raises(monkeypatch):
     def boom(req, timeout=None): raise OSError("connection refused")
-    monkeypatch.setattr("openvox.agent.llm.urllib.request.urlopen", boom)
+    monkeypatch.setattr("openvox.agent.llm._open", boom)
     with pytest.raises(RuntimeError, match="reach"):
         list(ollama(model="m")("hi", []))

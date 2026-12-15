@@ -1,3 +1,4 @@
+import logging
 import queue
 import threading
 import time
@@ -6,6 +7,8 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterator
 
 import numpy as np
+
+log = logging.getLogger(__name__)
 
 def _iter_frames(audio: np.ndarray, frame_len: int, sample_rate: int,
                  realtime: bool) -> Iterator[np.ndarray]:
@@ -85,23 +88,88 @@ class ArraySource(FrameSource):
         yield from _iter_frames(self._audio, self._frame_len,
                                 self._sample_rate, self._realtime)
 
+class MicStats:
+    """Counters describing microphone health; read them while streaming."""
+
+    def __init__(self) -> None:
+        self.frames_captured = 0
+        self.frames_dropped = 0      # dropped because processing fell behind
+        self.input_overflows = 0     # PortAudio reported lost input samples
+        self.status_events = 0       # any non-empty PortAudio status flag
+        self.max_queue_depth = 0
+
+    def as_dict(self) -> dict:
+        return dict(vars(self))
+
+
 class MicSource(FrameSource):
+    """Live microphone frames via sounddevice.
+
+    The audio callback only copies into a *bounded* queue. If the consumer
+    falls behind by more than ``max_queue_s`` the oldest frames are dropped
+    (keeping latency bounded rather than letting memory grow without limit),
+    and every drop / PortAudio status flag is counted in :attr:`stats`.
+    """
+
     def __init__(self, sample_rate: int = 16000, frame_ms: int = 32,
-                 device: int | None = None) -> None:
+                 device: int | str | None = None, max_queue_s: float = 5.0) -> None:
         self._sample_rate = sample_rate
         self._frame_len = int(sample_rate * frame_ms / 1000)
         self._device = device
         self._stop = threading.Event()
+        self._max_frames = max(1, int(round(max_queue_s * 1000 / frame_ms)))
+        self.stats = MicStats()
+        self._last_warn = 0.0
+
+    def _warn(self, msg: str, *args) -> None:
+        now = time.monotonic()
+        if now - self._last_warn >= 5.0:      # rate-limit: callbacks run ~30x/s
+            self._last_warn = now
+            log.warning(msg, *args)
+
+    def _enqueue(self, q: "queue.Queue", frame: np.ndarray, status=None) -> None:
+        """Audio-callback body (kept separate so it can be unit-tested).
+
+        Queue items are ``(capture_index, frame)``: the index counts every
+        frame the device delivered, so consumers can see dropped frames as
+        gaps and keep timestamps on the device clock."""
+        st = self.stats
+        if status:
+            st.status_events += 1
+            if getattr(status, "input_overflow", False):
+                st.input_overflows += 1
+            self._warn("Microphone status: %s (overflows so far: %d)", status, st.input_overflows)
+        index = st.frames_captured
+        st.frames_captured += 1
+        while True:
+            try:
+                q.put_nowait((index, frame))
+                break
+            except queue.Full:
+                try:
+                    q.get_nowait()             # drop the oldest frame
+                    st.frames_dropped += 1
+                except queue.Empty:
+                    pass
+        depth = q.qsize()
+        if depth > st.max_queue_depth:
+            st.max_queue_depth = depth
+        if st.frames_dropped and st.frames_dropped % 32 == 1:
+            self._warn("STT is falling behind the microphone; dropped %d frame(s) so far.",
+                       st.frames_dropped)
 
     def frames(self) -> Iterator[np.ndarray]:
+        for _, frame in self.indexed_frames():
+            yield frame
+
+    def indexed_frames(self) -> Iterator[tuple[int, np.ndarray]]:
+        """Yield ``(capture_index, frame)``; gaps in the index are dropped frames."""
         import sounddevice as sd
 
-        q: "queue.Queue[np.ndarray]" = queue.Queue()
+        q: "queue.Queue" = queue.Queue(maxsize=self._max_frames)
 
         def callback(indata, frames, time_info, status):
-            if status:
-                pass
-            q.put(indata[:, 0].copy())
+            self._enqueue(q, indata[:, 0].copy(), status)
 
         try:
             with sd.InputStream(samplerate=self._sample_rate, channels=1,
@@ -118,5 +186,4 @@ class MicSource(FrameSource):
     def close(self) -> None:
         self._stop.set()
 
-class AudioDeviceError(RuntimeError):
-    pass
+from openvox.core.errors import AudioDeviceError  # noqa: E402  (re-exported)

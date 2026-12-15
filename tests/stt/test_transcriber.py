@@ -59,7 +59,8 @@ def test_partial_context_bounded_to_window():
     window_samples = 2048                             # 4 frames of 512
     cfg = Config(window_interval_ms=32, min_silence_ms=64, min_speech_ms=32,
                  sample_rate=16000, device="cpu", compute_type="int8",
-                 partial_window_s=window_samples / 16000)
+                 partial_window_s=window_samples / 16000,
+                 pre_roll_ms=0, post_roll_ms=0)          # exact lengths below
     frame = np.zeros(512, dtype=np.float32)           # 32ms frames
     frames = [frame] * 20 + [frame] * 4               # 20 speech (10240), 4 silence
     rec = RecordingBackend()
@@ -129,7 +130,8 @@ def test_subthreshold_blip_is_discarded_not_merged():
     """A speech blip shorter than min_speech_ms must be discarded silently
     (no FinalResult) so a later real utterance is not concatenated onto it."""
     cfg = Config(window_interval_ms=64, min_silence_ms=64, min_speech_ms=50,
-                 sample_rate=16000, device="cpu", compute_type="int8")
+                 sample_rate=16000, device="cpu", compute_type="int8",
+                 pre_roll_ms=0, post_roll_ms=0)    # isolate the discard logic
     frame = np.zeros(512, dtype=np.float32)          # 32ms frames
     # 1 speech frame (32ms < 50ms min_speech_ms) -> sub-threshold blip
     # 2 silence frames (64ms) -> silence threshold reached, blip discarded
